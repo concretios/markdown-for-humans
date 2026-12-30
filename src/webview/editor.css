@@ -1336,6 +1336,7 @@
   
   .markdown-editor ::selection {
     background-color: var(--md-selection);
+    color: var(--vscode-editor-selectionForeground, inherit);
   }
   
   .markdown-editor .ProseMirror p.is-editor-empty:first-child::before {
