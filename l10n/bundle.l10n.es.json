@@ -918,5 +918,10 @@
   "Path copied": "Ruta copiada",
   "Edit YAML": "Editar YAML",
   "Frontmatter": "Metadatos",
-  "Show properties": "Mostrar propiedades"
+  "Show properties": "Mostrar propiedades",
+  "Ask Claude": "Preguntar a Claude",
+  "Select some text first, then ask Claude.": "Primero seleccione texto y después pregunte a Claude.",
+  "Could not send the selection to Claude.": "No se pudo enviar la selección a Claude.",
+  "Not sent: the file has changes that could not be saved.": "No se envió: el archivo tiene cambios que no se pudieron guardar.",
+  "Could not open the Claude Code chat. The quote is on your clipboard, ready to paste.": "No se pudo abrir el chat de Claude Code. La cita está en el portapapeles, lista para pegar."
 }

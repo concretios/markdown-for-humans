@@ -918,5 +918,10 @@
   "Path copied": "パスをコピーしました",
   "Edit YAML": "YAML を編集",
   "Frontmatter": "フロントマター",
-  "Show properties": "プロパティを表示"
+  "Show properties": "プロパティを表示",
+  "Ask Claude": "Claude に質問",
+  "Select some text first, then ask Claude.": "先にテキストを選択してから、Claude に質問してください。",
+  "Could not send the selection to Claude.": "選択範囲を Claude に送れませんでした。",
+  "Not sent: the file has changes that could not be saved.": "送信していません: ファイルに保存できない変更があります。",
+  "Could not open the Claude Code chat. The quote is on your clipboard, ready to paste.": "Claude Code のチャットを開けませんでした。引用はクリップボードにあり、貼り付けできます。"
 }

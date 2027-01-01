@@ -72,6 +72,12 @@ Text pasted with `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS) is saved as written. Wh
 - **Untitled files** have no path and are refused with a message.
 - **File names with `#` or `"`** are copied as they are, so the reference can be read wrongly by the agent.
 
+### Ask Claude
+- **Clipboard:** the quote is pasted through the clipboard, and your copied text is put back afterwards. An image or other content that is not text cannot be put back.
+- **Claude Code in the terminal:** the quote is copied for you to paste.
+- **Long selections:** the quote stops after 20,000 characters. The reference above it still names all the lines.
+- **Saves first:** a file with unsaved changes is saved before the quote is sent.
+
 ### Translations have had no native review
 The five translated languages (Simplified Chinese, Japanese, Spanish, Brazilian Portuguese, Russian) were drafted and checked by AI. No native speaker has reviewed them. Feedback files and the prompt handed to your agent stay in English. Corrections: see [Translations](./l10n/README.md).
 

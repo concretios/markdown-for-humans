@@ -264,6 +264,12 @@
         "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
       },
       {
+        "command": "markdownForHumans.askClaude",
+        "category": "%command.askClaude.category%",
+        "title": "%command.askClaude.title%",
+        "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
         "command": "markdownForHumans.pastePlainText",
         "title": "%command.pastePlainText.title%"
       },
@@ -314,6 +320,12 @@
     ],
     "keybindings": [
       {
+        "command": "markdownForHumans.askClaude",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
         "command": "markdownForHumans.toggleFormattingShortcuts",
         "key": "ctrl+alt+b",
         "mac": "cmd+alt+b",
@@ -340,6 +352,17 @@
         {
           "command": "markdownForHumans.copyReferenceForAi",
           "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        },
+        {
+          "command": "markdownForHumans.askClaude",
+          "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "markdownForHumans.askClaude",
+          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumansAskClaude",
+          "group": "navigation"
         }
       ],
       "explorer/context": [

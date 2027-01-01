@@ -666,7 +666,8 @@ describe('BubbleMenuView', () => {
       const editor = createMockEditor();
       const menu = createTableMenu(editor);
 
-      const items = menu.querySelectorAll('.table-menu-item');
+      // Ask Claude comes first and does not edit the table.
+      const items = menu.querySelectorAll('.table-menu-item:not(.table-menu-ask-claude)');
       const firstItem = items[0] as HTMLElement;
 
       if (firstItem) {

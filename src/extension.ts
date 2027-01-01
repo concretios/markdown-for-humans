@@ -146,6 +146,12 @@ export function activate(context: vscode.ExtensionContext) {
     })
   );
 
+  context.subscriptions.push(
+    vscode.commands.registerCommand('markdownForHumans.askClaude', () => {
+      getActiveWebviewPanel()?.webview.postMessage({ type: 'askClaude' });
+    })
+  );
+
   // Flip the persisted setting (not just webview-local state) so it survives
   // reloads and stays in sync with settings.json, reusing the same
   // onDidChangeConfiguration -> postMessage sync path the setting already has.

@@ -86,6 +86,7 @@ import {
   type FeedbackReviewController,
 } from './features/feedbackReview';
 import { describeAiReferenceSelection } from './features/aiReferenceSelection';
+import { buildAskClaudeRequest, canAskClaude, updateAskClaudeMenu } from './features/askClaude';
 import {
   createFeedbackPeerLockController,
   type FeedbackPeerLockController,
@@ -1054,6 +1055,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         try {
           const { from } = editor.state.selection;
           vscode.postMessage({ type: 'selectionChange', pos: from });
+          updateAskClaudeMenu(editor);
           richViewStateController.schedulePersist();
         } catch (error) {
           console.warn('[MD4H] Selection update failed:', error);
@@ -1201,6 +1203,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         // cell first; asking isActive('table') beforehand hid the menu on the first click.
         if (selectTableCellAtTarget(editorInstance, e.target as HTMLElement)) {
           e.preventDefault();
+          tableMenu.classList.toggle('can-ask-claude', canAskClaude(editorInstance));
           tableMenu.style.display = 'block';
           tableMenu.style.position = 'fixed';
           tableMenu.style.left = `${e.clientX}px`;
@@ -2248,6 +2251,16 @@ window.addEventListener('message', async (event: MessageEvent) => {
         });
         break;
       }
+      case 'askClaude':
+        // Sent by the Ask Claude command: the shortcut, right-click menu or palette.
+        window.dispatchEvent(new CustomEvent('askClaude'));
+        break;
+      case 'askClaude.result': {
+        // Success is silent: the quote in the chat is the feedback.
+        const text = typeof message.message === 'string' ? message.message : '';
+        if (text) showAskClaudeToast(text);
+        break;
+      }
       case 'copilotChatAvailability':
         // The host knows whether GitHub Copilot can take document context.
         // Until it can, the toolbar action stays out of sight.
@@ -2890,6 +2903,29 @@ window.addEventListener('addToCopilot', () => {
     void import('./features/auditOverlay').then(({ showToast }) => {
       showToast(l10n.t('Could not add the selection to GitHub Copilot.'), 'info');
     });
+  }
+});
+
+function showAskClaudeToast(text: string): void {
+  void import('./features/auditOverlay').then(({ showToast }) => {
+    showToast(text, 'info', { dedupeKey: 'ask-claude' });
+  });
+}
+
+// Ask Claude, from the command or the table menu. The host puts the quote in
+// the chat; nothing is sent until the user sends it.
+window.addEventListener('askClaude', () => {
+  if (!editor) return;
+  try {
+    const request = buildAskClaudeRequest(editor);
+    if (request) {
+      vscode.postMessage(request);
+    } else {
+      showAskClaudeToast(l10n.t('Select some text first, then ask Claude.'));
+    }
+  } catch (error) {
+    console.error('[MD4H] Ask Claude failed:', error);
+    showAskClaudeToast(l10n.t('Could not send the selection to Claude.'));
   }
 });
 

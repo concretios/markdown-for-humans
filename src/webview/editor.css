@@ -1807,6 +1807,10 @@
     color: var(--vscode-menu-selectionForeground);
   }
   
+  .table-menu:not(.can-ask-claude) .table-menu-ask-claude {
+    display: none;
+  }
+  
   .table-menu-separator {
     height: 1px;
     background-color: var(--vscode-menu-separatorBackground);

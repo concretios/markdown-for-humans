@@ -918,5 +918,10 @@
   "Path copied": "Путь скопирован",
   "Edit YAML": "Редактировать YAML",
   "Frontmatter": "Метаданные",
-  "Show properties": "Показать свойства"
+  "Show properties": "Показать свойства",
+  "Ask Claude": "Спросить Claude",
+  "Select some text first, then ask Claude.": "Сначала выделите текст, затем спросите Claude.",
+  "Could not send the selection to Claude.": "Не удалось отправить выделенный текст в Claude.",
+  "Not sent: the file has changes that could not be saved.": "Не отправлено: в файле есть изменения, которые не удалось сохранить.",
+  "Could not open the Claude Code chat. The quote is on your clipboard, ready to paste.": "Не удалось открыть чат Claude Code. Цитата в буфере обмена, её можно вставить."
 }

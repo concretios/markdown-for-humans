@@ -1401,8 +1401,15 @@ export function createTableMenu(editor: Editor): HTMLElement {
     | {
         label: string;
         action: () => void;
+        className?: string;
       }
   > = [
+    {
+      label: l10n.t('Ask Claude'),
+      action: () => window.dispatchEvent(new CustomEvent('askClaude')),
+      // Hidden by CSS until the menu opens with text selected.
+      className: 'table-menu-ask-claude',
+    },
     {
       label: l10n.t('Add Row Before'),
       action: () => editor.chain().focus().addRowBefore().run(),
@@ -1443,6 +1450,7 @@ export function createTableMenu(editor: Editor): HTMLElement {
     } else {
       const menuItem = document.createElement('div');
       menuItem.className = 'table-menu-item';
+      if (item.className) menuItem.classList.add(item.className);
       menuItem.textContent = item.label;
       menuItem.title = item.label;
       menuItem.setAttribute('aria-label', item.label);
