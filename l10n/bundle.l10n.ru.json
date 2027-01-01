@@ -918,5 +918,10 @@
   "Path copied": "Путь скопирован",
   "Edit YAML": "Редактировать YAML",
   "Frontmatter": "Метаданные",
-  "Show properties": "Показать свойства"
+  "Show properties": "Показать свойства",
+  "Not sent: the file has changes that could not be saved.": "Не отправлено: в файле есть изменения, которые не удалось сохранить.",
+  "Ask {0}": "Спросить {0}",
+  "Select some text first.": "Сначала выделите текст.",
+  "Could not send the selection to the AI chat.": "Не удалось отправить выделенный текст в чат ИИ.",
+  "Could not open the {0} chat. The quote is on your clipboard, ready to paste.": "Не удалось открыть чат {0}. Цитата в буфере обмена, её можно вставить."
 }

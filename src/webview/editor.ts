@@ -86,6 +86,8 @@ import {
   type FeedbackReviewController,
 } from './features/feedbackReview';
 import { describeAiReferenceSelection } from './features/aiReferenceSelection';
+import { buildAskAiRequest, updateAskAiMenu, updateAskAiTableItems } from './features/askAi';
+import { isAskAiTarget } from '../shared/askAiProtocol';
 import {
   createFeedbackPeerLockController,
   type FeedbackPeerLockController,
@@ -1054,6 +1056,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         try {
           const { from } = editor.state.selection;
           vscode.postMessage({ type: 'selectionChange', pos: from });
+          updateAskAiMenu(editor);
           richViewStateController.schedulePersist();
         } catch (error) {
           console.warn('[MD4H] Selection update failed:', error);
@@ -1201,6 +1204,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         // cell first; asking isActive('table') beforehand hid the menu on the first click.
         if (selectTableCellAtTarget(editorInstance, e.target as HTMLElement)) {
           e.preventDefault();
+          updateAskAiTableItems(tableMenu, editorInstance);
           tableMenu.style.display = 'block';
           tableMenu.style.position = 'fixed';
           tableMenu.style.left = `${e.clientX}px`;
@@ -2248,6 +2252,16 @@ window.addEventListener('message', async (event: MessageEvent) => {
         });
         break;
       }
+      case 'askAi':
+        // Sent by the Ask AI commands: the shortcut, right-click menu or palette.
+        window.dispatchEvent(new CustomEvent('askAi', { detail: { target: message.target } }));
+        break;
+      case 'askAi.result': {
+        // Success is silent: the quote in the chat is the feedback.
+        const text = typeof message.message === 'string' ? message.message : '';
+        if (text) showAskAiToast(text);
+        break;
+      }
       case 'copilotChatAvailability':
         // The host knows whether GitHub Copilot can take document context.
         // Until it can, the toolbar action stays out of sight.
@@ -2890,6 +2904,30 @@ window.addEventListener('addToCopilot', () => {
     void import('./features/auditOverlay').then(({ showToast }) => {
       showToast(l10n.t('Could not add the selection to GitHub Copilot.'), 'info');
     });
+  }
+});
+
+function showAskAiToast(text: string): void {
+  void import('./features/auditOverlay').then(({ showToast }) => {
+    showToast(text, 'info', { dedupeKey: 'ask-ai' });
+  });
+}
+
+// Ask an AI, from a command or the table menu. The host puts the quote in the
+// chat; nothing is sent until the user sends it.
+window.addEventListener('askAi', (event: Event) => {
+  if (!editor) return;
+  try {
+    const target: unknown = (event as CustomEvent).detail?.target;
+    const request = buildAskAiRequest(editor, isAskAiTarget(target) ? target : undefined);
+    if (request) {
+      vscode.postMessage(request);
+    } else {
+      showAskAiToast(l10n.t('Select some text first.'));
+    }
+  } catch (error) {
+    console.error('[MD4H] Ask AI failed:', error);
+    showAskAiToast(l10n.t('Could not send the selection to the AI chat.'));
   }
 });
 

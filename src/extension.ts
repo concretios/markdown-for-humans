@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from './editor/MarkdownEditorProvider';
 import { WordCountFeature } from './features/wordCount';
 import { getActiveWebviewPanel } from './activeWebview';
+import type { AskAiTarget } from './shared/askAiProtocol';
 import { sendFeedbackCommand } from './feedbackCommandReadiness';
 import { outlineViewProvider } from './features/outlineView';
 import type { FeedbackHostMessage } from './shared/feedbackProtocol';
@@ -145,6 +146,22 @@ export function activate(context: vscode.ExtensionContext) {
       }
     })
   );
+
+  // Without a target, as from the shortcut, the AI used last is asked.
+  const askAiCommands: ReadonlyArray<[string, AskAiTarget | undefined]> = [
+    ['markdownForHumans.askAi', undefined],
+    ['markdownForHumans.askClaude', 'claude'],
+    ['markdownForHumans.askCopilot', 'copilot'],
+    ['markdownForHumans.askCodex', 'codex'],
+    ['markdownForHumans.askAntigravity', 'antigravity'],
+  ];
+  for (const [command, target] of askAiCommands) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(command, () => {
+        getActiveWebviewPanel()?.webview.postMessage({ type: 'askAi', target });
+      })
+    );
+  }
 
   // Flip the persisted setting (not just webview-local state) so it survives
   // reloads and stays in sync with settings.json, reusing the same

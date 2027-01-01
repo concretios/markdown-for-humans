@@ -918,5 +918,10 @@
   "Path copied": "已复制路径",
   "Edit YAML": "编辑 YAML",
   "Frontmatter": "前置元数据",
-  "Show properties": "显示属性"
+  "Show properties": "显示属性",
+  "Not sent: the file has changes that could not be saved.": "未发送：文件中有无法保存的更改。",
+  "Ask {0}": "询问 {0}",
+  "Select some text first.": "请先选择文本。",
+  "Could not send the selection to the AI chat.": "无法将所选内容发送到 AI 聊天。",
+  "Could not open the {0} chat. The quote is on your clipboard, ready to paste.": "无法打开 {0} 聊天。引用内容已在剪贴板中，可直接粘贴。"
 }

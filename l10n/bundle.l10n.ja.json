@@ -918,5 +918,10 @@
   "Path copied": "パスをコピーしました",
   "Edit YAML": "YAML を編集",
   "Frontmatter": "フロントマター",
-  "Show properties": "プロパティを表示"
+  "Show properties": "プロパティを表示",
+  "Not sent: the file has changes that could not be saved.": "送信していません: ファイルに保存できない変更があります。",
+  "Ask {0}": "{0} に質問",
+  "Select some text first.": "先にテキストを選択してください。",
+  "Could not send the selection to the AI chat.": "選択範囲を AI チャットに送れませんでした。",
+  "Could not open the {0} chat. The quote is on your clipboard, ready to paste.": "{0} のチャットを開けませんでした。引用はクリップボードにあり、貼り付けできます。"
 }

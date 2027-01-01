@@ -171,6 +171,9 @@ Run **Configure Display Language** from the Command Palette and pick one of the 
 **How do I change the font or the text size?**
 Click the gear in the editor toolbar and set `markdownForHumans.font.family` to a font installed on your computer. `markdownForHumans.zoom` changes the size of everything in the editor. See [Readable Your Way](#readable-your-way).
 
+**How do I ask an AI about the text I selected?**
+Right-click the selection and choose **Ask Claude**, **Ask Copilot**, **Ask Codex** or **Ask Antigravity**. The menu lists the AI extensions you have installed. The file reference, the quoted text and a few words from each side of it appear in that chat, so the AI knows which place you mean even when the same text repeats. Type your question below them and send. `Ctrl+Alt+K` (`Cmd+Alt+K` on macOS) asks the one you used last. If the file has unsaved changes it is saved first.
+
 **How do I give my AI agent a line reference?**
 Click **@** in the toolbar, or run **Copy Reference for AI** from the Command Palette. It copies `@path#L10-14` for the caret or selection. If the file has unsaved changes it is saved first, so the lines match what the agent reads. No shortcut is assigned. You can give the command one in **Keyboard Shortcuts**; on a Mac avoid Option plus a letter, which also types a character into the document.
 

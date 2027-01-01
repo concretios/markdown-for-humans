@@ -127,6 +127,14 @@ import {
   parseCopilotContextRequest,
   type CopilotContextRequest,
 } from '../shared/copilotContextProtocol';
+import { aiChatName, deliverToAiChat, formatAiQuote, installedAiTargets } from './askAi';
+import { locateAskAiSelection } from './askAiLocation';
+import {
+  isAskAiTarget,
+  parseAskAiRequest,
+  type AskAiRequest,
+  type AskAiTarget,
+} from '../shared/askAiProtocol';
 import {
   FeedbackTransport,
   type FeedbackAcknowledgementDisposition,
@@ -345,12 +353,17 @@ interface FinalizedFeedbackRendererSnapshot {
   readonly anchorMap: FeedbackAnchorMap;
 }
 
+/** Global state key of the AI chat the last quote went to. */
+const LAST_ASK_AI_TARGET_KEY = 'markdownForHumans.askAi.lastTarget';
+
 /** The resolved selection reference both AI-context actions hand onward. */
 interface AiReferenceTarget {
   /** Exact saved-file lines of the selection, or null when unmatched. */
   readonly lines: AiReferenceLineRange | null;
   /** The agent reference, for example `@docs/guide.md#L10-14`. */
   readonly reference: string;
+  /** The path in that reference. */
+  readonly path: string;
   /** Unsaved changes had to be saved before the lines were read. */
   readonly wasDirty: boolean;
   /** The saved document text the lines were resolved against. */
@@ -360,9 +373,11 @@ interface AiReferenceTarget {
 /** What one AI-context action contributes to their shared driver. */
 interface AiReferenceAction {
   /** Result message type this action answers the rich view with. */
-  readonly resultType: 'copyReferenceForAi.result' | 'addToCopilot.result';
+  readonly resultType: 'copyReferenceForAi.result' | 'addToCopilot.result' | 'askAi.result';
   /** Fail-closed parser of the untrusted request; both speak selection + blocks. */
-  readonly parse: (value: unknown) => AiReferenceRequest | CopilotContextRequest | null;
+  readonly parse: (
+    value: unknown
+  ) => AiReferenceRequest | CopilotContextRequest | AskAiRequest | null;
   /** Answer when the file has changes that could not be saved first. */
   readonly notSavedMessage: string;
   /** Answer for a malformed request or a failed action. */
@@ -2186,6 +2201,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
       case 'addToCopilot':
         void this.handleAddToCopilot(message, document, webview);
         break;
+      case 'askAi':
+        void this.handleAskAi(message, document, webview);
+        break;
     }
   }
 
@@ -2231,14 +2249,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
 
       const documentText = document.getText();
       const lines = resolveAiReferenceLines(documentText, request.blocks, request.selection);
-      const reference = formatAiReference(
-        aiReferencePath(
-          document.uri.fsPath,
-          vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
-        ),
-        lines
+      const path = aiReferencePath(
+        document.uri.fsPath,
+        vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
       );
-      await action.run({ lines, reference, wasDirty, documentText }, reply);
+      const reference = formatAiReference(path, lines);
+      await action.run({ lines, reference, path, wasDirty, documentText }, reply);
     } catch (error) {
       console.error(`[MD4H] ${action.logLabel} failed:`, error);
       reply(false, action.failureMessage);
@@ -2367,6 +2383,59 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
         }
       },
     });
+  }
+
+  /**
+   * Put the selected text in an AI chat as a quote, ready for a question.
+   * Success has no toast: the quote in the chat is the feedback.
+   */
+  private async handleAskAi(
+    message: { type: string; [key: string]: unknown },
+    document: vscode.TextDocument,
+    webview: vscode.Webview
+  ): Promise<void> {
+    const request = parseAskAiRequest(message);
+    await this.runAiReferenceAction(message, document, webview, {
+      resultType: 'askAi.result',
+      parse: parseAskAiRequest,
+      notSavedMessage: vscode.l10n.t('Not sent: the file has changes that could not be saved.'),
+      failureMessage: vscode.l10n.t('Could not send the selection to the AI chat.'),
+      logLabel: 'Ask AI',
+      run: async ({ lines, path, documentText }, reply) => {
+        // HTML blocks can keep `lines` from being found anywhere in the file.
+        const location = lines || !request ? null : locateAskAiSelection(documentText, request);
+        const reference = formatAiReference(
+          path,
+          location ? { startLine: location.start.line, endLine: location.end.line } : lines
+        );
+        const target = request?.target ?? this.lastAskAiTarget();
+        const quote = formatAiQuote(
+          reference,
+          request?.markdown ?? '',
+          request?.before,
+          request?.after
+        );
+        if (await deliverToAiChat(target, quote)) {
+          await this.context.globalState.update(LAST_ASK_AI_TARGET_KEY, target);
+          reply(true, '');
+          return;
+        }
+        reply(
+          false,
+          vscode.l10n.t(
+            'Could not open the {0} chat. The quote is on your clipboard, ready to paste.',
+            aiChatName(target)
+          )
+        );
+      },
+    });
+  }
+
+  /** The AI the shortcut asks: the one used last if still installed, else the first installed. */
+  private lastAskAiTarget(): AskAiTarget {
+    const installed = installedAiTargets();
+    const last = this.context.globalState.get<unknown>(LAST_ASK_AI_TARGET_KEY);
+    return isAskAiTarget(last) && installed.includes(last) ? last : (installed[0] ?? 'claude');
   }
 
   /** Record one context of a document and return its stable 1-based number. */
@@ -12207,7 +12276,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
         <link href="${styleUri}" rel="stylesheet">
         <title>Markdown Editor for Humans</title>
       </head>
-      <body data-highlighting-worker-uri="${highlightingWorkerUri}" data-frontmatter-worker-uri="${frontmatterWorkerUri}"${renderL10nBundleAttribute(vscode.l10n.bundle)}>
+      <body data-highlighting-worker-uri="${highlightingWorkerUri}" data-frontmatter-worker-uri="${frontmatterWorkerUri}"${renderL10nBundleAttribute(vscode.l10n.bundle)} data-ask-ai="${installedAiTargets().join(' ')}">
         <div id="editor"></div>
         <script nonce="${nonce}" src="${scriptUri}"></script>
       </body>

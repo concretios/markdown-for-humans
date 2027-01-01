@@ -43,6 +43,7 @@ jest.mock('vscode', () => ({
       ),
     bundle: undefined,
   },
+  extensions: { getExtension: jest.fn() },
   window: {
     showInformationMessage: jest.fn(),
     showErrorMessage: jest.fn(),

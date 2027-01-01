@@ -666,7 +666,8 @@ describe('BubbleMenuView', () => {
       const editor = createMockEditor();
       const menu = createTableMenu(editor);
 
-      const items = menu.querySelectorAll('.table-menu-item');
+      // The Ask AI items come first and do not edit the table.
+      const items = menu.querySelectorAll('.table-menu-item:not([data-ask-ai])');
       const firstItem = items[0] as HTMLElement;
 
       if (firstItem) {

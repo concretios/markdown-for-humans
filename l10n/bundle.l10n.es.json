@@ -918,5 +918,10 @@
   "Path copied": "Ruta copiada",
   "Edit YAML": "Editar YAML",
   "Frontmatter": "Metadatos",
-  "Show properties": "Mostrar propiedades"
+  "Show properties": "Mostrar propiedades",
+  "Not sent: the file has changes that could not be saved.": "No se envió: el archivo tiene cambios que no se pudieron guardar.",
+  "Ask {0}": "Preguntar a {0}",
+  "Select some text first.": "Primero seleccione texto.",
+  "Could not send the selection to the AI chat.": "No se pudo enviar la selección al chat de IA.",
+  "Could not open the {0} chat. The quote is on your clipboard, ready to paste.": "No se pudo abrir el chat de {0}. La cita está en el portapapeles, lista para pegar."
 }
