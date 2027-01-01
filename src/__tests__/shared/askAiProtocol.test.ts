@@ -1,21 +1,28 @@
 /** @jest-environment node */
 
-import { parseAskClaudeRequest } from '../../shared/askClaudeProtocol';
+import { parseAskAiRequest } from '../../shared/askAiProtocol';
 
 const POINT = { ordinal: 0, steps: [] };
 const VALID = {
-  type: 'askClaude',
+  type: 'askAi',
+  target: 'codex',
   markdown: 'First',
   selection: { start: POINT, end: POINT },
   blocks: [{ ordinal: 0, kind: 'paragraph', markdown: 'First', contentSize: 5 }],
 };
 
-describe('parseAskClaudeRequest', () => {
+describe('parseAskAiRequest', () => {
   it('accepts a complete request', () => {
-    expect(parseAskClaudeRequest(VALID)).toEqual(VALID);
+    expect(parseAskAiRequest(VALID)).toEqual(VALID);
+  });
+
+  it('accepts a request that leaves the choice of AI to the host', () => {
+    const withoutTarget = { ...VALID, target: undefined };
+    expect(parseAskAiRequest(withoutTarget)).toEqual(withoutTarget);
   });
 
   it.each([
+    ['an unknown AI', { ...VALID, target: 'other' }],
     ['null', null],
     ['another type', { ...VALID, type: 'addToCopilot' }],
     ['no text', { ...VALID, markdown: undefined }],
@@ -23,6 +30,6 @@ describe('parseAskClaudeRequest', () => {
     ['a bad selection', { ...VALID, selection: {} }],
     ['bad blocks', { ...VALID, blocks: 'x' }],
   ])('rejects %s', (_name, value) => {
-    expect(parseAskClaudeRequest(value)).toBeNull();
+    expect(parseAskAiRequest(value)).toBeNull();
   });
 });

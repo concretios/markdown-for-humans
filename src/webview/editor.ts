@@ -86,7 +86,8 @@ import {
   type FeedbackReviewController,
 } from './features/feedbackReview';
 import { describeAiReferenceSelection } from './features/aiReferenceSelection';
-import { buildAskClaudeRequest, canAskClaude, updateAskClaudeMenu } from './features/askClaude';
+import { buildAskAiRequest, updateAskAiMenu, updateAskAiTableItems } from './features/askAi';
+import { isAskAiTarget } from '../shared/askAiProtocol';
 import {
   createFeedbackPeerLockController,
   type FeedbackPeerLockController,
@@ -1055,7 +1056,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         try {
           const { from } = editor.state.selection;
           vscode.postMessage({ type: 'selectionChange', pos: from });
-          updateAskClaudeMenu(editor);
+          updateAskAiMenu(editor);
           richViewStateController.schedulePersist();
         } catch (error) {
           console.warn('[MD4H] Selection update failed:', error);
@@ -1203,7 +1204,7 @@ function initializeEditor(initialContent: string, hasFrontmatter = false) {
         // cell first; asking isActive('table') beforehand hid the menu on the first click.
         if (selectTableCellAtTarget(editorInstance, e.target as HTMLElement)) {
           e.preventDefault();
-          tableMenu.classList.toggle('can-ask-claude', canAskClaude(editorInstance));
+          updateAskAiTableItems(tableMenu, editorInstance);
           tableMenu.style.display = 'block';
           tableMenu.style.position = 'fixed';
           tableMenu.style.left = `${e.clientX}px`;
@@ -2251,14 +2252,14 @@ window.addEventListener('message', async (event: MessageEvent) => {
         });
         break;
       }
-      case 'askClaude':
-        // Sent by the Ask Claude command: the shortcut, right-click menu or palette.
-        window.dispatchEvent(new CustomEvent('askClaude'));
+      case 'askAi':
+        // Sent by the Ask AI commands: the shortcut, right-click menu or palette.
+        window.dispatchEvent(new CustomEvent('askAi', { detail: { target: message.target } }));
         break;
-      case 'askClaude.result': {
+      case 'askAi.result': {
         // Success is silent: the quote in the chat is the feedback.
         const text = typeof message.message === 'string' ? message.message : '';
-        if (text) showAskClaudeToast(text);
+        if (text) showAskAiToast(text);
         break;
       }
       case 'copilotChatAvailability':
@@ -2906,26 +2907,27 @@ window.addEventListener('addToCopilot', () => {
   }
 });
 
-function showAskClaudeToast(text: string): void {
+function showAskAiToast(text: string): void {
   void import('./features/auditOverlay').then(({ showToast }) => {
-    showToast(text, 'info', { dedupeKey: 'ask-claude' });
+    showToast(text, 'info', { dedupeKey: 'ask-ai' });
   });
 }
 
-// Ask Claude, from the command or the table menu. The host puts the quote in
-// the chat; nothing is sent until the user sends it.
-window.addEventListener('askClaude', () => {
+// Ask an AI, from a command or the table menu. The host puts the quote in the
+// chat; nothing is sent until the user sends it.
+window.addEventListener('askAi', (event: Event) => {
   if (!editor) return;
   try {
-    const request = buildAskClaudeRequest(editor);
+    const target: unknown = (event as CustomEvent).detail?.target;
+    const request = buildAskAiRequest(editor, isAskAiTarget(target) ? target : undefined);
     if (request) {
       vscode.postMessage(request);
     } else {
-      showAskClaudeToast(l10n.t('Select some text first, then ask Claude.'));
+      showAskAiToast(l10n.t('Select some text first.'));
     }
   } catch (error) {
-    console.error('[MD4H] Ask Claude failed:', error);
-    showAskClaudeToast(l10n.t('Could not send the selection to Claude.'));
+    console.error('[MD4H] Ask AI failed:', error);
+    showAskAiToast(l10n.t('Could not send the selection to the AI chat.'));
   }
 });
 

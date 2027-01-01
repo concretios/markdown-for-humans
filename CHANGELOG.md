@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- **Ask Claude about the selected text.** Select text and press `Ctrl+Alt+K` (`Cmd+Alt+K` on macOS), or right-click and choose **Ask Claude**. The file reference and the quoted text appear in your Claude Code chat, ready for your question. Nothing is sent until you send it. The new texts were translated by AI for the five shipped languages ([#213](https://github.com/concretios/markdown-for-humans/issues/213)).
+- **Ask an AI about the selected text.** Select text, right-click and choose **Ask Claude**, **Ask Copilot**, **Ask Codex** or **Ask Antigravity**. The file reference and the quoted text appear in that chat, ready for your question. Nothing is sent until you send it. Only the AI extensions you have installed are listed. `Ctrl+Alt+K` (`Cmd+Alt+K` on macOS) asks the one you used last. The new texts were translated by AI for the five shipped languages ([#213](https://github.com/concretios/markdown-for-humans/issues/213)).
 
 ## [0.4.8] - 2026-11-17
 

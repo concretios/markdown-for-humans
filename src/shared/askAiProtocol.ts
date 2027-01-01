@@ -5,9 +5,9 @@
  */
 
 /**
- * @file askClaudeProtocol.ts - Ask Claude messages
+ * @file askAiProtocol.ts - Ask an AI about the selected text, messages
  * @description How the rich view hands its selected text to the host, which
- *              puts it in the Claude Code chat. Every message from the view is
+ *              puts it in an AI chat. Every message from the view is
  *              untrusted and parsed fail-closed before use.
  */
 
@@ -15,9 +15,20 @@ import { parseAiReferenceSelection, type AiReferenceSelection } from './aiRefere
 import type { CanonicalFeedbackBlock } from './feedbackProtocol';
 import { parseCanonicalFeedbackBlocks } from './feedbackSnapshotProtocol';
 
-/** Webview to host: put this selection in the Claude Code chat. */
-export interface AskClaudeRequest {
-  type: 'askClaude';
+/** The AI chats that can take a quote, in menu order. */
+export const ASK_AI_TARGETS = ['claude', 'copilot', 'codex', 'antigravity'] as const;
+export type AskAiTarget = (typeof ASK_AI_TARGETS)[number];
+
+/** Whether an untrusted value names a supported AI chat. */
+export function isAskAiTarget(value: unknown): value is AskAiTarget {
+  return (ASK_AI_TARGETS as readonly unknown[]).includes(value);
+}
+
+/** Webview to host: put this selection in an AI chat. */
+export interface AskAiRequest {
+  type: 'askAi';
+  /** Absent for the shortcut: the host picks the AI used last. */
+  target?: AskAiTarget;
   /** The selected text as Markdown. */
   markdown: string;
   selection: AiReferenceSelection;
@@ -25,20 +36,28 @@ export interface AskClaudeRequest {
 }
 
 /**
- * Validate an untrusted `askClaude` message from the rich view.
+ * Validate an untrusted `askAi` message from the rich view.
  *
  * @param value - Raw message
  * @returns The request, or null when any part is malformed or no text is selected
  */
-export function parseAskClaudeRequest(value: unknown): AskClaudeRequest | null {
+export function parseAskAiRequest(value: unknown): AskAiRequest | null {
   if (typeof value !== 'object' || value === null) return null;
   const message = value as Record<string, unknown>;
-  if (message.type !== 'askClaude') return null;
+  if (message.type !== 'askAi') return null;
+  const target = message.target;
+  if (target !== undefined && !isAskAiTarget(target)) return null;
   if (typeof message.markdown !== 'string' || message.markdown.trim() === '') return null;
 
   const selection = parseAiReferenceSelection(message.selection);
   const blocks = parseCanonicalFeedbackBlocks(message.blocks);
   if (!selection || !blocks) return null;
 
-  return { type: 'askClaude', markdown: message.markdown, selection, blocks };
+  return {
+    type: 'askAi',
+    ...(target ? { target } : {}),
+    markdown: message.markdown,
+    selection,
+    blocks,
+  };
 }

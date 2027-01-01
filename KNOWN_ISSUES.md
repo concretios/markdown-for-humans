@@ -72,8 +72,8 @@ Text pasted with `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS) is saved as written. Wh
 - **Untitled files** have no path and are refused with a message.
 - **File names with `#` or `"`** are copied as they are, so the reference can be read wrongly by the agent.
 
-### Ask Claude
-- **Clipboard:** the quote is pasted through the clipboard, and your copied text is put back afterwards. An image or other content that is not text cannot be put back.
+### Ask an AI about the selected text
+- **Clipboard:** except for Antigravity, the quote is pasted through the clipboard, and your copied text is put back afterwards. An image or other content that is not text cannot be put back.
 - **Claude Code in the terminal:** the quote is copied for you to paste.
 - **Long selections:** the quote stops after 20,000 characters. The reference above it still names all the lines.
 - **Saves first:** a file with unsaved changes is saved before the quote is sent.

@@ -15,7 +15,7 @@ Agents: boot from this list. Every file in this folder is listed here with its s
 - `issue-triage-2026-10.md`: all 25 open issues bucketed on 2026-10-10; replies drafted, not posted
 
 ## In progress
-- `task-ask-claude-selection.md`: send the selected text to the Claude Code chat (#213)
+- `task-ask-ai-selection.md`: send the selected text to an AI chat (#213)
 
 ## Ready to merge, waiting for a release
 - `task-mermaid-lightbox.md`: zoom and pan viewer for Mermaid diagrams (PR 78 by a contributor, brought current on 2026-11-07)

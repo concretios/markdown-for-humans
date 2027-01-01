@@ -1,9 +1,9 @@
-# Task: Ask Claude about the selected text
+# Task: Ask an AI about the selected text
 
 ## 1. Task Metadata
 
-- **Task name:** Ask Claude about the selected text
-- **Slug:** ask-claude-selection
+- **Task name:** Ask an AI about the selected text
+- **Slug:** ask-ai-selection
 - **Status:** in-progress
 - **Created:** 2027-01-01
 - **Last updated:** 2027-01-01
@@ -17,21 +17,21 @@
 
 ## 3. Desired Outcome & Scope
 
-- Select text, press `Ctrl+Alt+K` (`Cmd+Alt+K` on macOS) or right-click and choose **Ask Claude**. The reference and the quoted text appear in the current Claude Code chat, ready for a question. Nothing is sent until the user sends it.
-- Out of scope: sharing the selection without an action, other AI tools, Claude Code in the terminal (the quote is copied instead).
+- Select text, right-click and choose **Ask Claude**, **Ask Copilot**, **Ask Codex** or **Ask Antigravity**. `Ctrl+Alt+K` (`Cmd+Alt+K` on macOS) asks the one used last. The reference and the quoted text appear in the current chat, ready for a question. Nothing is sent until the user sends it.
+- Out of scope: sharing the selection without an action, Claude Code in the terminal (the quote is copied instead).
 
 ## 4. UX & Behavior
 
 - Chat text: `@path#L10-14`, then the selection as a Markdown quote, then an empty line for the question.
-- Unsaved changes are saved first, as for Copy Reference for AI, so Claude reads what the user sees.
-- The menu item shows only when text is selected and Claude Code is installed. Tables have their own menu, so the item is there too.
+- Unsaved changes are saved first, as for Copy Reference for AI, so the AI reads what the user sees.
+- A menu item shows only when text is selected and that AI extension is installed. Tables have their own menu, so the items are there too.
 - If the chat panel cannot be used, the quote stays on the clipboard and a toast says so.
 
 ## 5. Technical Plan
 
-- `src/shared/askClaudeProtocol.ts`: message contract, parsed fail-closed.
-- `src/editor/askClaude.ts`: chat text, and delivery by clipboard, `claude-vscode.focus` and paste. Claude Code has no command that adds text to the current chat. The clipboard text is put back afterwards.
-- `src/webview/features/askClaude.ts`: request, and the `data-vscode-context` flag for the native menu.
+- `src/shared/askAiProtocol.ts`: message contract, parsed fail-closed.
+- `src/editor/askAi.ts`: chat text, and delivery by focusing the chat and pasting. The clipboard text is put back afterwards. Antigravity takes the text through `antigravity.addContext`, because pasting did not reach its message box.
+- `src/webview/features/askAi.ts`: request, and the `data-vscode-context` flag for the native menu.
 - `MarkdownEditorProvider.ts`, `extension.ts`, `package.json`: wiring, command, key, `webview/context` menu.
 
 ## 6. Work Breakdown
@@ -39,6 +39,8 @@
 - [x] Paste test in real VS Code 1.151.1 with Claude Code 2.1.358 on Windows: the quote landed in the current chat and the clipboard was restored.
 - [x] Failing tests, then implementation
 - [x] Native check of the built extension by hand on the same versions: shortcut, right-click menu, table menu, and a closed chat with the 200 ms wait
+- [x] Paste test for Copilot and Codex in the same VS Code
+- [x] Native check by hand of the four menu items, including Antigravity's direct command
 
 ## 7. Known limits
 

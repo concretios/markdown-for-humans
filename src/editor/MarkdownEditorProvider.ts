@@ -127,8 +127,13 @@ import {
   parseCopilotContextRequest,
   type CopilotContextRequest,
 } from '../shared/copilotContextProtocol';
-import { deliverToClaudeChat, formatClaudeQuote, isClaudeCodeInstalled } from './askClaude';
-import { parseAskClaudeRequest, type AskClaudeRequest } from '../shared/askClaudeProtocol';
+import { aiChatName, deliverToAiChat, formatAiQuote, installedAiTargets } from './askAi';
+import {
+  isAskAiTarget,
+  parseAskAiRequest,
+  type AskAiRequest,
+  type AskAiTarget,
+} from '../shared/askAiProtocol';
 import {
   FeedbackTransport,
   type FeedbackAcknowledgementDisposition,
@@ -347,6 +352,9 @@ interface FinalizedFeedbackRendererSnapshot {
   readonly anchorMap: FeedbackAnchorMap;
 }
 
+/** Global state key of the AI chat the last quote went to. */
+const LAST_ASK_AI_TARGET_KEY = 'markdownForHumans.askAi.lastTarget';
+
 /** The resolved selection reference both AI-context actions hand onward. */
 interface AiReferenceTarget {
   /** Exact saved-file lines of the selection, or null when unmatched. */
@@ -362,11 +370,11 @@ interface AiReferenceTarget {
 /** What one AI-context action contributes to their shared driver. */
 interface AiReferenceAction {
   /** Result message type this action answers the rich view with. */
-  readonly resultType: 'copyReferenceForAi.result' | 'addToCopilot.result' | 'askClaude.result';
+  readonly resultType: 'copyReferenceForAi.result' | 'addToCopilot.result' | 'askAi.result';
   /** Fail-closed parser of the untrusted request; both speak selection + blocks. */
   readonly parse: (
     value: unknown
-  ) => AiReferenceRequest | CopilotContextRequest | AskClaudeRequest | null;
+  ) => AiReferenceRequest | CopilotContextRequest | AskAiRequest | null;
   /** Answer when the file has changes that could not be saved first. */
   readonly notSavedMessage: string;
   /** Answer for a malformed request or a failed action. */
@@ -2190,8 +2198,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
       case 'addToCopilot':
         void this.handleAddToCopilot(message, document, webview);
         break;
-      case 'askClaude':
-        void this.handleAskClaude(message, document, webview);
+      case 'askAi':
+        void this.handleAskAi(message, document, webview);
         break;
     }
   }
@@ -2377,33 +2385,45 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
   }
 
   /**
-   * Put the selected text in the Claude Code chat as a quote, ready for a
-   * question. Success has no toast: the quote in the chat is the feedback.
+   * Put the selected text in an AI chat as a quote, ready for a question.
+   * Success has no toast: the quote in the chat is the feedback.
    */
-  private async handleAskClaude(
+  private async handleAskAi(
     message: { type: string; [key: string]: unknown },
     document: vscode.TextDocument,
     webview: vscode.Webview
   ): Promise<void> {
-    const markdown = parseAskClaudeRequest(message)?.markdown ?? '';
+    const request = parseAskAiRequest(message);
     await this.runAiReferenceAction(message, document, webview, {
-      resultType: 'askClaude.result',
-      parse: parseAskClaudeRequest,
+      resultType: 'askAi.result',
+      parse: parseAskAiRequest,
       notSavedMessage: vscode.l10n.t('Not sent: the file has changes that could not be saved.'),
-      failureMessage: vscode.l10n.t('Could not send the selection to Claude.'),
-      logLabel: 'Ask Claude',
+      failureMessage: vscode.l10n.t('Could not send the selection to the AI chat.'),
+      logLabel: 'Ask AI',
       run: async ({ reference }, reply) => {
-        const delivered = await deliverToClaudeChat(formatClaudeQuote(reference, markdown));
+        const target = request?.target ?? this.lastAskAiTarget();
+        const quote = formatAiQuote(reference, request?.markdown ?? '');
+        if (await deliverToAiChat(target, quote)) {
+          await this.context.globalState.update(LAST_ASK_AI_TARGET_KEY, target);
+          reply(true, '');
+          return;
+        }
         reply(
-          delivered,
-          delivered
-            ? ''
-            : vscode.l10n.t(
-                'Could not open the Claude Code chat. The quote is on your clipboard, ready to paste.'
-              )
+          false,
+          vscode.l10n.t(
+            'Could not open the {0} chat. The quote is on your clipboard, ready to paste.',
+            aiChatName(target)
+          )
         );
       },
     });
+  }
+
+  /** The AI the shortcut asks: the one used last if still installed, else the first installed. */
+  private lastAskAiTarget(): AskAiTarget {
+    const installed = installedAiTargets();
+    const last = this.context.globalState.get<unknown>(LAST_ASK_AI_TARGET_KEY);
+    return isAskAiTarget(last) && installed.includes(last) ? last : (installed[0] ?? 'claude');
   }
 
   /** Record one context of a document and return its stable 1-based number. */
@@ -12244,7 +12264,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
         <link href="${styleUri}" rel="stylesheet">
         <title>Markdown Editor for Humans</title>
       </head>
-      <body data-highlighting-worker-uri="${highlightingWorkerUri}" data-frontmatter-worker-uri="${frontmatterWorkerUri}"${renderL10nBundleAttribute(vscode.l10n.bundle)} data-claude-code="${isClaudeCodeInstalled()}">
+      <body data-highlighting-worker-uri="${highlightingWorkerUri}" data-frontmatter-worker-uri="${frontmatterWorkerUri}"${renderL10nBundleAttribute(vscode.l10n.bundle)} data-ask-ai="${installedAiTargets().join(' ')}">
         <div id="editor"></div>
         <script nonce="${nonce}" src="${scriptUri}"></script>
       </body>

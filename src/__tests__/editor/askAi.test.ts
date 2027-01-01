@@ -1,39 +1,35 @@
 /** @jest-environment node */
 
 /**
- * Ask Claude on the host: the chat text, the paste into the focused chat, and
+ * Ask an AI on the host: the chat text, the paste into the focused chat, and
  * what happens to the user's clipboard.
  */
 
 import * as vscode from 'vscode';
-import {
-  CLAUDE_FOCUS_COMMAND,
-  deliverToClaudeChat,
-  formatClaudeQuote,
-  MAX_QUOTE_LENGTH,
-} from '../../editor/askClaude';
+import { deliverToAiChat, formatAiQuote, MAX_QUOTE_LENGTH } from '../../editor/askAi';
+import type { AskAiTarget } from '../../shared/askAiProtocol';
 import { MarkdownEditorProvider } from '../../editor/MarkdownEditorProvider';
 
 const PASTE = 'editor.action.clipboardPasteAction';
 
-describe('formatClaudeQuote', () => {
+describe('formatAiQuote', () => {
   it('puts the reference first, quotes every line and leaves room for a question', () => {
-    expect(formatClaudeQuote('@book.md#L3-5', 'One\n\nTwo\n')).toBe(
+    expect(formatAiQuote('@book.md#L3-5', 'One\n\nTwo\n')).toBe(
       '@book.md#L3-5\n> One\n>\n> Two\n\n'
     );
   });
 
   it('normalizes Windows line endings', () => {
-    expect(formatClaudeQuote('@a.md', 'One\r\nTwo')).toBe('@a.md\n> One\n> Two\n\n');
+    expect(formatAiQuote('@a.md', 'One\r\nTwo')).toBe('@a.md\n> One\n> Two\n\n');
   });
 
   it('shortens a very long selection', () => {
-    const quote = formatClaudeQuote('@a.md', 'x'.repeat(MAX_QUOTE_LENGTH + 50));
+    const quote = formatAiQuote('@a.md', 'x'.repeat(MAX_QUOTE_LENGTH + 50));
     expect(quote).toBe(`@a.md\n> ${'x'.repeat(MAX_QUOTE_LENGTH)}…\n\n`);
   });
 });
 
-describe('Ask Claude delivery', () => {
+describe('Ask an AI delivery', () => {
   let clipboard: string;
   let pasted: string[];
   let executeCommand: jest.Mock;
@@ -63,17 +59,42 @@ describe('Ask Claude delivery', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  async function deliver(text = 'quote'): Promise<boolean> {
-    const delivery = deliverToClaudeChat(text);
+  async function deliver(target: AskAiTarget = 'claude'): Promise<boolean> {
+    const delivery = deliverToAiChat(target, 'quote');
     await jest.runAllTimersAsync();
     return delivery;
   }
 
-  it('focuses the chat, pastes, then puts the clipboard back', async () => {
-    await expect(deliver()).resolves.toBe(true);
-    expect(executeCommand.mock.calls.map(call => call[0])).toEqual([CLAUDE_FOCUS_COMMAND, PASTE]);
+  it.each<[AskAiTarget, unknown[]]>([
+    ['claude', ['claude-vscode.focus', 'fromElsewhere']],
+    ['copilot', ['workbench.action.chat.open']],
+    ['codex', ['chatgpt.openSidebar']],
+  ])('focuses the %s chat, pastes, then puts the clipboard back', async (target, focus) => {
+    await expect(deliver(target)).resolves.toBe(true);
+    expect(executeCommand.mock.calls).toEqual([focus, [PASTE]]);
     expect(pasted).toEqual(['quote']);
     expect(clipboard).toBe('mine');
+  });
+
+  it('hands Antigravity the text directly and never touches the clipboard', async () => {
+    await expect(deliver('antigravity')).resolves.toBe(true);
+    expect(executeCommand.mock.calls).toEqual([
+      ['antigravity.toggleChatFocus', 'focus'],
+      ['antigravity.addContext', 'quote'],
+    ]);
+    expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
+  });
+
+  it('leaves the quote on the clipboard when Antigravity refuses it', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    executeCommand.mockRejectedValue(new Error('missing'));
+    await expect(deliver('antigravity')).resolves.toBe(false);
+    expect(clipboard).toBe('quote');
+  });
+
+  it('ignores the Claude terminal setting for another AI', async () => {
+    useTerminal = true;
+    await expect(deliver('codex')).resolves.toBe(true);
   });
 
   it('keeps something the user copied while the quote was being pasted', async () => {
@@ -85,8 +106,8 @@ describe('Ask Claude delivery', () => {
   });
 
   it('ignores a second press while the first is under way', async () => {
-    const first = deliverToClaudeChat('one');
-    const second = deliverToClaudeChat('two');
+    const first = deliverToAiChat('claude', 'one');
+    const second = deliverToAiChat('claude', 'two');
     await jest.runAllTimersAsync();
     await Promise.all([first, second]);
     expect(pasted).toEqual(['one']);
@@ -113,8 +134,11 @@ describe('Ask Claude delivery', () => {
     expect(clipboard).toBe('quote');
   });
 
-  it('resolves the lines and pastes the quote for a request from the view', async () => {
-    const provider = new MarkdownEditorProvider({} as unknown as vscode.ExtensionContext);
+  /** Sends one request from the view and waits for the whole delivery. */
+  async function request(
+    provider: MarkdownEditorProvider,
+    target?: AskAiTarget
+  ): Promise<Array<{ type: string }>> {
     (vscode.workspace.getWorkspaceFolder as jest.Mock).mockReturnValue({
       uri: { fsPath: '/work' },
     });
@@ -142,7 +166,8 @@ describe('Ask Claude delivery', () => {
 
     const point = { ordinal: 1, steps: [] };
     handle({
-      type: 'askClaude',
+      type: 'askAi',
+      ...(target ? { target } : {}),
       markdown: 'First',
       selection: { start: point, end: point },
       blocks: [
@@ -154,12 +179,42 @@ describe('Ask Claude delivery', () => {
       await new Promise(done => setImmediate(done));
       await jest.advanceTimersByTimeAsync(200);
     }
+    return posted;
+  }
 
+  function createProvider(): MarkdownEditorProvider {
+    const state = new Map<string, unknown>();
+    return new MarkdownEditorProvider({
+      globalState: {
+        get: (key: string) => state.get(key),
+        update: async (key: string, value: unknown) => void state.set(key, value),
+      },
+    } as unknown as vscode.ExtensionContext);
+  }
+
+  it('resolves the lines and pastes the quote for a request from the view', async () => {
+    const posted = await request(createProvider(), 'claude');
     expect(pasted).toEqual(['@book.md#L3\n> First\n\n']);
-    expect(posted.find(message => message.type === 'askClaude.result')).toEqual({
-      type: 'askClaude.result',
+    expect(posted.find(message => message.type === 'askAi.result')).toEqual({
+      type: 'askAi.result',
       ok: true,
       message: '',
     });
+  });
+
+  it('sends the shortcut to the AI used last', async () => {
+    const provider = createProvider();
+    await request(provider, 'codex');
+    executeCommand.mockClear();
+    await request(provider);
+    expect(executeCommand.mock.calls[0]).toEqual(['chatgpt.openSidebar']);
+  });
+
+  it('sends the first shortcut to an AI that is installed', async () => {
+    (vscode.extensions.getExtension as jest.Mock).mockImplementation((id: string) =>
+      id === 'openai.chatgpt' ? {} : undefined
+    );
+    await request(createProvider());
+    expect(executeCommand.mock.calls[0]).toEqual(['chatgpt.openSidebar']);
   });
 });

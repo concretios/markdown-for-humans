@@ -264,9 +264,33 @@
         "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
       },
       {
+        "command": "markdownForHumans.askAi",
+        "category": "%command.askAi.category%",
+        "title": "%command.askAi.title%",
+        "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
         "command": "markdownForHumans.askClaude",
-        "category": "%command.askClaude.category%",
+        "category": "%command.askAi.category%",
         "title": "%command.askClaude.title%",
+        "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
+        "command": "markdownForHumans.askCopilot",
+        "category": "%command.askAi.category%",
+        "title": "%command.askCopilot.title%",
+        "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
+        "command": "markdownForHumans.askCodex",
+        "category": "%command.askAi.category%",
+        "title": "%command.askCodex.title%",
+        "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
+      },
+      {
+        "command": "markdownForHumans.askAntigravity",
+        "category": "%command.askAi.category%",
+        "title": "%command.askAntigravity.title%",
         "enablement": "activeCustomEditorId == 'markdownForHumans.editor'"
       },
       {
@@ -320,7 +344,7 @@
     ],
     "keybindings": [
       {
-        "command": "markdownForHumans.askClaude",
+        "command": "markdownForHumans.askAi",
         "key": "ctrl+alt+k",
         "mac": "cmd+alt+k",
         "when": "activeCustomEditorId == 'markdownForHumans.editor'"
@@ -354,15 +378,46 @@
           "when": "activeCustomEditorId == 'markdownForHumans.editor'"
         },
         {
+          "command": "markdownForHumans.askAi",
+          "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        },
+        {
           "command": "markdownForHumans.askClaude",
+          "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        },
+        {
+          "command": "markdownForHumans.askCopilot",
+          "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        },
+        {
+          "command": "markdownForHumans.askCodex",
+          "when": "activeCustomEditorId == 'markdownForHumans.editor'"
+        },
+        {
+          "command": "markdownForHumans.askAntigravity",
           "when": "activeCustomEditorId == 'markdownForHumans.editor'"
         }
       ],
       "webview/context": [
         {
           "command": "markdownForHumans.askClaude",
-          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumansAskClaude",
-          "group": "navigation"
+          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumans.askClaude",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownForHumans.askCopilot",
+          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumans.askCopilot",
+          "group": "navigation@2"
+        },
+        {
+          "command": "markdownForHumans.askCodex",
+          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumans.askCodex",
+          "group": "navigation@3"
+        },
+        {
+          "command": "markdownForHumans.askAntigravity",
+          "when": "webviewId == 'markdownForHumans.editor' && markdownForHumans.askAntigravity",
+          "group": "navigation@4"
         }
       ],
       "explorer/context": [

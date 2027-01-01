@@ -175,7 +175,7 @@ Shared-runner gates do not prove physical Windows i5/16 GB p95 latency, memory u
 | Hidden-view state                                             | `src/webview/utils/richViewState.ts`                                                                                                           |
 | Copy Reference for AI                                         | `src/editor/aiReference.ts`, `src/webview/features/aiReferenceSelection.ts`, `src/shared/aiReferenceProtocol.ts`                               |
 | Add to GitHub Copilot                                         | `src/editor/copilotContext.ts`, `src/shared/copilotContextProtocol.ts`                                                                         |
-| Ask Claude                                                    | `src/editor/askClaude.ts`, `src/webview/features/askClaude.ts`, `src/shared/askClaudeProtocol.ts`                                              |
+| Ask an AI                                                    | `src/editor/askAi.ts`, `src/webview/features/askAi.ts`, `src/shared/askAiProtocol.ts`                                                  |
 | Feedback request contract                                     | `src/shared/feedbackProtocol.ts`                                                                                                               |
 | Snapshot protocol/service                                     | `src/shared/feedbackSnapshotProtocol.ts`, `src/editor/feedbackSnapshotService.ts`                                                              |
 | Delivery protocol/transport                                   | `src/shared/feedbackDeliveryProtocol.ts`, `src/editor/feedbackTransport.ts`                                                                    |

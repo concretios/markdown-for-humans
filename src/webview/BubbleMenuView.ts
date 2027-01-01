@@ -13,6 +13,7 @@
  */
 
 import * as l10n from './l10n';
+import { ASK_AI_TARGETS, type AskAiTarget } from '../shared/askAiProtocol';
 import { MERMAID_TEMPLATES } from './mermaidTemplates';
 import { fitFeedbackToolbarLabels } from './utils/fitFeedbackToolbarLabels';
 import { showTableInsertDialog } from './features/tableInsert';
@@ -1385,6 +1386,13 @@ export function selectTableCellAtTarget(editor: Editor, target: HTMLElement): bo
   return editor.isActive('table');
 }
 
+const ASK_AI_LABELS: Record<AskAiTarget, string> = {
+  claude: 'Claude',
+  copilot: 'Copilot',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+};
+
 /**
  * Create table context menu for row/column operations.
  *
@@ -1401,15 +1409,14 @@ export function createTableMenu(editor: Editor): HTMLElement {
     | {
         label: string;
         action: () => void;
-        className?: string;
+        askAi?: AskAiTarget;
       }
   > = [
-    {
-      label: l10n.t('Ask Claude'),
-      action: () => window.dispatchEvent(new CustomEvent('askClaude')),
-      // Hidden by CSS until the menu opens with text selected.
-      className: 'table-menu-ask-claude',
-    },
+    ...ASK_AI_TARGETS.map(target => ({
+      label: l10n.t('Ask {0}', ASK_AI_LABELS[target]),
+      action: () => window.dispatchEvent(new CustomEvent('askAi', { detail: { target } })),
+      askAi: target,
+    })),
     {
       label: l10n.t('Add Row Before'),
       action: () => editor.chain().focus().addRowBefore().run(),
@@ -1450,7 +1457,11 @@ export function createTableMenu(editor: Editor): HTMLElement {
     } else {
       const menuItem = document.createElement('div');
       menuItem.className = 'table-menu-item';
-      if (item.className) menuItem.classList.add(item.className);
+      if (item.askAi) {
+        // Shown when the menu opens with text selected, see updateAskAiTableItems.
+        menuItem.dataset.askAi = item.askAi;
+        menuItem.style.display = 'none';
+      }
       menuItem.textContent = item.label;
       menuItem.title = item.label;
       menuItem.setAttribute('aria-label', item.label);
