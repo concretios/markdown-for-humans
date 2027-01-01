@@ -148,7 +148,9 @@ function pointAt(doc: ProseMirrorNode, position: number, side: Side): AiReferenc
  *
  * @param state - Editor state to read; never modified
  */
-export function describeAiReferenceSelection(state: EditorState): AiReferenceSelection {
+export function describeAiReferenceSelection(
+  state: Pick<EditorState, 'doc' | 'selection'>
+): AiReferenceSelection {
   const { doc, selection } = state;
   const caret = (): AiReferenceSelection => {
     const point = pointAt(doc, selection.from, 'start');

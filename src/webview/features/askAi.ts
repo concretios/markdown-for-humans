@@ -12,7 +12,7 @@
 
 import type { Editor } from '@tiptap/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
-import type { EditorState } from '@tiptap/pm/state';
+import { TextSelection, type EditorState } from '@tiptap/pm/state';
 import { isAskAiTarget, type AskAiRequest, type AskAiTarget } from '../../shared/askAiProtocol';
 import { getSelectionAsMarkdown } from '../utils/copyMarkdown';
 import { describeAiReferenceSelection } from './aiReferenceSelection';
@@ -32,6 +32,8 @@ const MIN_CONTEXT_WORDS = 4;
 // The length limit splits text that has no spaces, such as Chinese.
 const WORD = /\S{1,20}/gu;
 
+type SelectionState = Pick<EditorState, 'doc' | 'selection'>;
+
 /** The paragraph, or the table row, around a position: what the file keeps together. */
 function contextRange($pos: ResolvedPos): { start: number; end: number } | null {
   for (let depth = $pos.depth; depth > 0; depth--) {
@@ -47,7 +49,7 @@ function contextRange($pos: ResolvedPos): { start: number; end: number } | null 
  * is meant when the selected text repeats. Takes a few words, and more until
  * the place is unique in its paragraph or table row.
  */
-function describeSurroundings(state: EditorState): { before: string; after: string } {
+function describeSurroundings(state: SelectionState): { before: string; after: string } {
   const { $from, $to, from, to } = state.selection;
   const first = contextRange($from);
   const last = contextRange($to);
@@ -84,20 +86,56 @@ function describeSurroundings(state: EditorState): { before: string; after: stri
 }
 
 /**
+ * Selected table cells are one range per cell, and `from` and `to` cover only
+ * one of them. Describe all cells: their text row by row, and a selection from
+ * the first to the last.
+ */
+function describeCells({ doc, selection }: EditorState): {
+  markdown: string;
+  state: SelectionState;
+} {
+  const ranges = [...selection.ranges].sort((a, b) => a.$from.pos - b.$from.pos);
+  const rows = new Map<number, string[]>();
+  for (const { $from, $to } of ranges) {
+    const row = $from.before($from.depth - 1);
+    const text = doc.textBetween($from.pos, $to.pos, ' ', ' ').trim();
+    rows.set(row, [...(rows.get(row) ?? []), text]);
+  }
+  const lines = [...rows.values()].filter(cells => cells.some(Boolean));
+  return {
+    markdown: lines.map(cells => cells.join(' | ')).join('\n'),
+    state: {
+      doc,
+      selection: TextSelection.between(ranges[0].$from, ranges[ranges.length - 1].$to),
+    },
+  };
+}
+
+/** The selected text as Markdown, and the selection to describe to the host. */
+function readSelection(editor: Editor): { markdown: string; state: SelectionState } {
+  const { state } = editor;
+  if (state.selection.ranges.length > 1) return describeCells(state);
+  const { from, to } = state.selection;
+  // The serializer writes nothing for a part of a table, so use its plain text.
+  const markdown = getSelectionAsMarkdown(editor) || state.doc.textBetween(from, to, '\n', ' ');
+  return { markdown, state };
+}
+
+/**
  * Describe the selected text for the host.
  *
  * @param target - The AI to ask, or undefined for the one used last
  * @returns The request, or null when no text is selected
  */
 export function buildAskAiRequest(editor: Editor, target?: AskAiTarget): AskAiRequest | null {
-  const markdown = getSelectionAsMarkdown(editor);
-  if (!markdown?.trim()) return null;
+  const { markdown, state } = readSelection(editor);
+  if (!markdown.trim()) return null;
   return {
     type: 'askAi',
     ...(target ? { target } : {}),
     markdown,
-    ...describeSurroundings(editor.state),
-    selection: describeAiReferenceSelection(editor.state),
+    ...describeSurroundings(state),
+    selection: describeAiReferenceSelection(state),
     blocks: enumerateCanonicalFeedbackBlocks(editor),
   };
 }

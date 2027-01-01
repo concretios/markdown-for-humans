@@ -24,6 +24,7 @@
 
 - Chat text: `@path#L10-14`, then the selection as a Markdown quote, then the quoted words right before and right after the selection, then an empty line for the question. Antigravity drops the last line break, so it gets one more.
 - The words before and after are always sent, in one format for every AI. There are at least four on each side, and more until the place is unique in its paragraph or table row. A side without text is left out.
+- Selected table cells are quoted row by row, with `|` between the cells. The words around them come from the first and the last row.
 - Unsaved changes are saved first, as for Copy Reference for AI, so the AI reads what the user sees.
 - A menu item shows only when text is selected and that AI extension is installed. Tables have their own menu, so the items are there too.
 - If the chat panel cannot be used, the quote stays on the clipboard and a toast says so.

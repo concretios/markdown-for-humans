@@ -6,6 +6,8 @@ import { Editor } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
+import type { Selection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { createTableMenu } from '../../webview/BubbleMenuView';
 import {
   buildAskAiRequest,
@@ -137,6 +139,62 @@ describe('Ask an AI in the rich view', () => {
     it('is empty when everything is selected', () => {
       editor.commands.selectAll();
       expect(buildAskAiRequest(editor)).toMatchObject({ before: '', after: '' });
+    });
+  });
+
+  describe('selected table cells', () => {
+    const cellPositions = (): number[] => {
+      editor.destroy();
+      editor = createEditor('| a | b |\n| --- | --- |\n| c | d |');
+      const cells: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (/^table(Cell|Header)$/.test(node.type.name)) cells.push(pos);
+      });
+      return cells;
+    };
+    const sentWords = (): string[] | undefined =>
+      buildAskAiRequest(editor, 'copilot')?.markdown.match(/\w+/g)?.map(String);
+
+    it('sends the text of a selection that crosses cells', () => {
+      const cells = cellPositions();
+      // From inside "b" to the end of "c": positions after the cell and paragraph starts.
+      editor.commands.setTextSelection({ from: cells[1] + 2, to: cells[2] + 3 });
+      expect(sentWords()).toEqual(['b', 'c']);
+    });
+
+    it.each([
+      ['a row', 2, 3, ['c', 'd']],
+      ['a row, selected backwards', 3, 2, ['c', 'd']],
+      ['a column', 0, 2, ['a', 'c']],
+      ['all cells', 0, 3, ['a', 'b', 'c', 'd']],
+    ])('sends the text of %s', (_name, anchor, head, words) => {
+      const cells = cellPositions();
+      const selection = CellSelection.create(editor.state.doc, cells[anchor], cells[head]);
+      editor.view.dispatch(editor.state.tr.setSelection(selection as unknown as Selection));
+      expect(sentWords()).toEqual(words);
+    });
+
+    it('names the rows and the cells around them', () => {
+      const cells = cellPositions();
+      const selection = CellSelection.create(editor.state.doc, cells[3], cells[1]);
+      editor.view.dispatch(editor.state.tr.setSelection(selection as unknown as Selection));
+      const request = buildAskAiRequest(editor, 'copilot');
+      expect(parseAskAiRequest(request)).toEqual(request);
+      expect(request).toMatchObject({ markdown: 'b\nd', before: 'a |', after: '' });
+      expect(request?.selection.start.steps[0]).toMatchObject({ kind: 'row', index: 0 });
+      expect(request?.selection.end.steps[0]).toMatchObject({ kind: 'row', index: 1 });
+    });
+
+    it('sends nothing for empty cells', () => {
+      editor.destroy();
+      editor = createEditor('| a | b |\n| --- | --- |\n|  |  |');
+      const cells: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'tableCell') cells.push(pos);
+      });
+      const selection = CellSelection.create(editor.state.doc, cells[0], cells[1]);
+      editor.view.dispatch(editor.state.tr.setSelection(selection as unknown as Selection));
+      expect(buildAskAiRequest(editor, 'copilot')).toBeNull();
     });
   });
 
