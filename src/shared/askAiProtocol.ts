@@ -31,6 +31,9 @@ export interface AskAiRequest {
   target?: AskAiTarget;
   /** The selected text as Markdown. */
   markdown: string;
+  /** Words around the selection that make its place unique; empty where there are none. */
+  before: string;
+  after: string;
   selection: AiReferenceSelection;
   blocks: readonly CanonicalFeedbackBlock[];
 }
@@ -48,6 +51,7 @@ export function parseAskAiRequest(value: unknown): AskAiRequest | null {
   const target = message.target;
   if (target !== undefined && !isAskAiTarget(target)) return null;
   if (typeof message.markdown !== 'string' || message.markdown.trim() === '') return null;
+  if (typeof message.before !== 'string' || typeof message.after !== 'string') return null;
 
   const selection = parseAiReferenceSelection(message.selection);
   const blocks = parseCanonicalFeedbackBlocks(message.blocks);
@@ -57,6 +61,8 @@ export function parseAskAiRequest(value: unknown): AskAiRequest | null {
     type: 'askAi',
     ...(target ? { target } : {}),
     markdown: message.markdown,
+    before: message.before,
+    after: message.after,
     selection,
     blocks,
   };

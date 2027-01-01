@@ -11,6 +11,8 @@
  */
 
 import type { Editor } from '@tiptap/core';
+import type { ResolvedPos } from '@tiptap/pm/model';
+import type { EditorState } from '@tiptap/pm/state';
 import { isAskAiTarget, type AskAiRequest, type AskAiTarget } from '../../shared/askAiProtocol';
 import { getSelectionAsMarkdown } from '../utils/copyMarkdown';
 import { describeAiReferenceSelection } from './aiReferenceSelection';
@@ -23,6 +25,63 @@ const MENU_KEYS: Record<AskAiTarget, string> = {
   codex: 'markdownForHumans.askCodex',
   antigravity: 'markdownForHumans.askAntigravity',
 };
+
+/** Fewest words to send from each side of the selection. */
+const MIN_CONTEXT_WORDS = 4;
+
+// The length limit splits text that has no spaces, such as Chinese.
+const WORD = /\S{1,20}/gu;
+
+/** The paragraph, or the table row, around a position: what the file keeps together. */
+function contextRange($pos: ResolvedPos): { start: number; end: number } | null {
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).type.name === 'tableRow') {
+      return { start: $pos.start(depth), end: $pos.end(depth) };
+    }
+  }
+  return $pos.parent.isTextblock ? { start: $pos.start(), end: $pos.end() } : null;
+}
+
+/**
+ * The words on each side of the selection, so that an AI can tell which place
+ * is meant when the selected text repeats. Takes a few words, and more until
+ * the place is unique in its paragraph or table row.
+ */
+function describeSurroundings(state: EditorState): { before: string; after: string } {
+  const { $from, $to, from, to } = state.selection;
+  const first = contextRange($from);
+  const last = contextRange($to);
+  const read = (start: number, end: number): string =>
+    state.doc.textBetween(start, end, ' | ', ' ').replace(/\s+/g, ' ');
+  const before = first ? read(first.start, from) : '';
+  const after = last ? read(to, last.end) : '';
+
+  const wordsBefore = [...before.matchAll(WORD)];
+  const wordsAfter = [...after.matchAll(WORD)];
+  const mostWords = Math.max(wordsBefore.length, wordsAfter.length);
+  const take = (count: number): { before: string; after: string } => {
+    const lastWord = wordsAfter[Math.min(count, wordsAfter.length) - 1];
+    return {
+      before: before.slice(wordsBefore[Math.max(0, wordsBefore.length - count)]?.index ?? 0),
+      after: lastWord ? after.slice(0, lastWord.index + lastWord[0].length) : '',
+    };
+  };
+
+  let count = MIN_CONTEXT_WORDS;
+  // Over several paragraphs, the selection itself already fixes the place.
+  if (first && first.start === last?.start) {
+    const selected = read(from, to);
+    const whole = before + selected + after;
+    const isUnique = (): boolean => {
+      const part = take(count);
+      const text = part.before + selected + part.after;
+      return whole.indexOf(text) === whole.lastIndexOf(text);
+    };
+    while (count < mostWords && !isUnique()) count++;
+  }
+  const { before: textBefore, after: textAfter } = take(count);
+  return { before: textBefore.trim(), after: textAfter.trim() };
+}
 
 /**
  * Describe the selected text for the host.
@@ -37,6 +96,7 @@ export function buildAskAiRequest(editor: Editor, target?: AskAiTarget): AskAiRe
     type: 'askAi',
     ...(target ? { target } : {}),
     markdown,
+    ...describeSurroundings(editor.state),
     selection: describeAiReferenceSelection(editor.state),
     blocks: enumerateCanonicalFeedbackBlocks(editor),
   };

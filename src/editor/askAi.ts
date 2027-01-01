@@ -77,20 +77,41 @@ export function aiChatName(target: AskAiTarget): string {
   return AI_CHATS[target].name;
 }
 
-/**
- * The text for the chat box: reference, quoted selection, room for a question.
- *
- * @param reference - For example `@book.md#L3`
- * @param markdown - The selected text
- */
-export function formatAiQuote(reference: string, markdown: string): string {
-  const text = markdown.replace(/\r\n?/g, '\n').trim();
-  const shown = text.length > MAX_QUOTE_LENGTH ? `${text.slice(0, MAX_QUOTE_LENGTH)}…` : text;
-  const quote = shown
+/** Write text as a Markdown quote. */
+function quoteLines(text: string): string {
+  return text
     .split('\n')
     .map(line => (line === '' ? '>' : `> ${line}`))
     .join('\n');
-  return `${reference}\n${quote}\n\n`;
+}
+
+/**
+ * The text for the chat box: reference, quoted selection, the words on each
+ * side of it, room for a question. Those words tell the AI which place is
+ * meant when the selected text repeats on its line. Their labels are for the
+ * AI, so they stay English.
+ *
+ * @param reference - For example `@book.md#L3`
+ * @param markdown - The selected text
+ * @param before - Text right before the selection, left out when blank
+ * @param after - Text right after the selection, left out when blank
+ */
+export function formatAiQuote(
+  reference: string,
+  markdown: string,
+  before = '',
+  after = ''
+): string {
+  const text = markdown.replace(/\r\n?/g, '\n').trim();
+  const shown = text.length > MAX_QUOTE_LENGTH ? `${text.slice(0, MAX_QUOTE_LENGTH)}…` : text;
+  let message = `${reference}\n${quoteLines(shown)}\n\n`;
+  if (before.trim()) {
+    message += `Text right before the selection:\n${quoteLines(before.trim())}\n\n`;
+  }
+  if (after.trim()) {
+    message += `Text right after the selection:\n${quoteLines(after.trim())}\n\n`;
+  }
+  return message;
 }
 
 /**
@@ -115,7 +136,8 @@ export async function deliverToAiChat(target: AskAiTarget, text: string): Promis
     try {
       if (chat.addText) {
         await vscode.commands.executeCommand(...chat.focus);
-        await vscode.commands.executeCommand(chat.addText, text);
+        // Antigravity drops the last line break of added text, so send one more.
+        await vscode.commands.executeCommand(chat.addText, `${text}\n`);
       } else {
         await pasteIntoChat(chat, text);
       }

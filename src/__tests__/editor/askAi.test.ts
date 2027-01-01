@@ -19,6 +19,23 @@ describe('formatAiQuote', () => {
     );
   });
 
+  it('adds the text on each side of the selection', () => {
+    expect(formatAiQuote('@a.md#L1', 'old', 'man, while the', 'clock in the')).toBe(
+      '@a.md#L1\n> old\n\n' +
+        'Text right before the selection:\n> man, while the\n\n' +
+        'Text right after the selection:\n> clock in the\n\n'
+    );
+  });
+
+  it('leaves out a side that has no text', () => {
+    expect(formatAiQuote('@a.md#L1', 'The', '', 'old man')).toBe(
+      '@a.md#L1\n> The\n\nText right after the selection:\n> old man\n\n'
+    );
+    expect(formatAiQuote('@a.md#L1', 'house.', 'the old', ' ')).toBe(
+      '@a.md#L1\n> house.\n\nText right before the selection:\n> the old\n\n'
+    );
+  });
+
   it('normalizes Windows line endings', () => {
     expect(formatAiQuote('@a.md', 'One\r\nTwo')).toBe('@a.md\n> One\n> Two\n\n');
   });
@@ -76,11 +93,11 @@ describe('Ask an AI delivery', () => {
     expect(clipboard).toBe('mine');
   });
 
-  it('hands Antigravity the text directly and never touches the clipboard', async () => {
+  it('hands Antigravity the text directly with one more line, and never touches the clipboard', async () => {
     await expect(deliver('antigravity')).resolves.toBe(true);
     expect(executeCommand.mock.calls).toEqual([
       ['antigravity.toggleChatFocus', 'focus'],
-      ['antigravity.addContext', 'quote'],
+      ['antigravity.addContext', 'quote\n'],
     ]);
     expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
   });
@@ -169,6 +186,8 @@ describe('Ask an AI delivery', () => {
       type: 'askAi',
       ...(target ? { target } : {}),
       markdown: 'First',
+      before: 'The',
+      after: 'line',
       selection: { start: point, end: point },
       blocks: [
         { ordinal: 0, kind: 'heading', markdown: '# Title', contentSize: 7 },
@@ -194,7 +213,11 @@ describe('Ask an AI delivery', () => {
 
   it('resolves the lines and pastes the quote for a request from the view', async () => {
     const posted = await request(createProvider(), 'claude');
-    expect(pasted).toEqual(['@book.md#L3\n> First\n\n']);
+    expect(pasted).toEqual([
+      '@book.md#L3\n> First\n\n' +
+        'Text right before the selection:\n> The\n\n' +
+        'Text right after the selection:\n> line\n\n',
+    ]);
     expect(posted.find(message => message.type === 'askAi.result')).toEqual({
       type: 'askAi.result',
       ok: true,

@@ -2402,7 +2402,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
       logLabel: 'Ask AI',
       run: async ({ reference }, reply) => {
         const target = request?.target ?? this.lastAskAiTarget();
-        const quote = formatAiQuote(reference, request?.markdown ?? '');
+        const quote = formatAiQuote(
+          reference,
+          request?.markdown ?? '',
+          request?.before,
+          request?.after
+        );
         if (await deliverToAiChat(target, quote)) {
           await this.context.globalState.update(LAST_ASK_AI_TARGET_KEY, target);
           reply(true, '');

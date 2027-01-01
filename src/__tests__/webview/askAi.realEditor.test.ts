@@ -5,6 +5,7 @@
 import { Editor } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
+import { TableKit } from '@tiptap/extension-table';
 import { createTableMenu } from '../../webview/BubbleMenuView';
 import {
   buildAskAiRequest,
@@ -13,13 +14,13 @@ import {
 } from '../../webview/features/askAi';
 import { parseAskAiRequest } from '../../shared/askAiProtocol';
 
-function createEditor(): Editor {
+function createEditor(content = 'The **old** house stood.'): Editor {
   const element = document.createElement('div');
   document.body.appendChild(element);
   return new Editor({
     element,
-    extensions: [StarterKit, Markdown],
-    content: 'The **old** house stood.',
+    extensions: [StarterKit, TableKit, Markdown],
+    content,
     contentType: 'markdown',
   });
 }
@@ -44,6 +45,99 @@ describe('Ask an AI in the rich view', () => {
     const request = buildAskAiRequest(editor, 'copilot');
     expect(request?.markdown).toBe('**old** house');
     expect(parseAskAiRequest(request)).toEqual(request);
+  });
+
+  describe('the text around the selection', () => {
+    /** Select an occurrence of a text (0 is the first) and describe it. */
+    const around = (
+      content: string,
+      text: string,
+      occurrence = 0
+    ): { before: string; after: string } | null => {
+      editor.destroy();
+      editor = createEditor(content);
+      const starts: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (!node.isText || !node.text) return;
+        for (let i = node.text.indexOf(text); i >= 0; i = node.text.indexOf(text, i + 1)) {
+          starts.push(pos + i);
+        }
+      });
+      const from = starts[occurrence];
+      editor.commands.setTextSelection({ from, to: from + text.length });
+      const request = buildAskAiRequest(editor, 'claude');
+      return request && { before: request.before, after: request.after };
+    };
+
+    const OLD =
+      'The old man looked at the old house, and the old dog looked at the old man, ' +
+      'while the old clock in the old house struck nine.';
+
+    it('is a few words from each side', () => {
+      expect(around(OLD, 'old', 4)).toEqual({
+        before: 'old man, while the',
+        after: 'clock in the old',
+      });
+    });
+
+    it('is there for text that does not repeat', () => {
+      expect(around(OLD, 'clock')).toEqual({
+        before: 'man, while the old',
+        after: 'in the old house',
+      });
+    });
+
+    it('tells the middle one of three equal words from the others', () => {
+      expect(around('It was the very very very old door.', 'very', 1)).toEqual({
+        before: 'It was the very',
+        after: 'very old door.',
+      });
+    });
+
+    it('grows until the place is unique', () => {
+      const same = 'a b c d e f word g h i j k l';
+      expect(around(`${same} first. ${same} second.`, 'word', 1)).toEqual({
+        before: 'first. a b c d e f',
+        after: 'g h i j k l second.',
+      });
+    });
+
+    it('is empty at the edges of a paragraph and never leaves it', () => {
+      expect(around('Above.\n\nOne two.\n\nBelow.', 'One two.')).toEqual({
+        before: '',
+        after: '',
+      });
+    });
+
+    it('covers the whole table row, because a row is one line in the file', () => {
+      expect(around('| A | B | C |\n| - | - | - |\n| x | x | y |', 'x', 1)).toEqual({
+        before: 'x |',
+        after: '| y',
+      });
+    });
+
+    it('stays short in a language without spaces', () => {
+      const result = around(`${'\u6c34'.repeat(500)}X${'\u706b'.repeat(500)}`, 'X');
+      expect(result?.before.length).toBeGreaterThan(0);
+      expect(result?.before.length).toBeLessThanOrEqual(90);
+      expect(result?.after.length).toBeLessThanOrEqual(90);
+    });
+
+    it('describes each end of a selection over several paragraphs', () => {
+      editor.destroy();
+      editor = createEditor('One two three.\n\nFour five six.');
+      editor.commands.setTextSelection({ from: 5, to: 21 });
+      expect(buildAskAiRequest(editor)).toMatchObject({
+        markdown: 'two three.\n\nFour',
+        before: 'One',
+        after: 'five six.',
+      });
+    });
+
+    it('is empty when everything is selected', () => {
+      editor.commands.selectAll();
+      expect(buildAskAiRequest(editor)).toMatchObject({ before: '', after: '' });
+    });
   });
 
   it('sends nothing without a selection', () => {

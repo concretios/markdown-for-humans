@@ -22,7 +22,8 @@
 
 ## 4. UX & Behavior
 
-- Chat text: `@path#L10-14`, then the selection as a Markdown quote, then an empty line for the question.
+- Chat text: `@path#L10-14`, then the selection as a Markdown quote, then the quoted words right before and right after the selection, then an empty line for the question. Antigravity drops the last line break, so it gets one more.
+- The words before and after are always sent, in one format for every AI. There are at least four on each side, and more until the place is unique in its paragraph or table row. A side without text is left out.
 - Unsaved changes are saved first, as for Copy Reference for AI, so the AI reads what the user sees.
 - A menu item shows only when text is selected and that AI extension is installed. Tables have their own menu, so the items are there too.
 - If the chat panel cannot be used, the quote stays on the clipboard and a toast says so.
@@ -41,6 +42,9 @@
 - [x] Native check of the built extension by hand on the same versions: shortcut, right-click menu, table menu, and a closed chat with the 200 ms wait
 - [x] Paste test for Copilot and Codex in the same VS Code
 - [x] Native check by hand of the four menu items, including Antigravity's direct command
+- [x] Blind test of the format with fresh Claude agents (a large and a small model) on lines full of repeated text. Reference and quote alone: 7 of 48 places found. With the text before and after: 48 of 48, then 56 of 56 in a second run with short, long and multi-paragraph selections, where text that did not repeat had no words added.
+- [x] Failing tests, then implementation of the text before and after
+- [ ] Native check of the text before and after in all four chats
 
 ## 7. Known limits
 
