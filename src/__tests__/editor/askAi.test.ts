@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import { deliverToAiChat, formatAiQuote, MAX_QUOTE_LENGTH } from '../../editor/askAi';
-import type { AskAiTarget } from '../../shared/askAiProtocol';
+import type { AskAiPlace, AskAiTarget } from '../../shared/askAiProtocol';
 import { MarkdownEditorProvider } from '../../editor/MarkdownEditorProvider';
 
 const PASTE = 'editor.action.clipboardPasteAction';
@@ -154,13 +154,15 @@ describe('Ask an AI delivery', () => {
   /** Sends one request from the view and waits for the whole delivery. */
   async function request(
     provider: MarkdownEditorProvider,
-    target?: AskAiTarget
+    target?: AskAiTarget,
+    place?: AskAiPlace,
+    source = '# Title\n\nFirst\n'
   ): Promise<Array<{ type: string }>> {
     (vscode.workspace.getWorkspaceFolder as jest.Mock).mockReturnValue({
       uri: { fsPath: '/work' },
     });
     const document = {
-      getText: () => '# Title\n\nFirst\n',
+      getText: () => source,
       uri: { toString: () => 'file:///work/book.md', scheme: 'file', fsPath: '/work/book.md' },
       isDirty: false,
     };
@@ -188,6 +190,7 @@ describe('Ask an AI delivery', () => {
       markdown: 'First',
       before: 'The',
       after: 'line',
+      ...(place ? { place } : {}),
       selection: { start: point, end: point },
       blocks: [
         { ordinal: 0, kind: 'heading', markdown: '# Title', contentSize: 7 },
@@ -223,6 +226,17 @@ describe('Ask an AI delivery', () => {
       ok: true,
       message: '',
     });
+  });
+
+  it('still names the line when HTML keeps the blocks from being matched', async () => {
+    const place = {
+      blocks: ['Title', 'First'],
+      start: { ordinal: 1, offset: 0 },
+      end: { ordinal: 1, offset: 5 },
+    };
+    const source = '# Title\n\n<script>\n  first();\n</script>\n\nFirst\n';
+    await request(createProvider(), 'claude', place, source);
+    expect(pasted[0]).toMatch(/^@book\.md#L7\n> First\n/);
   });
 
   it('sends the shortcut to the AI used last', async () => {

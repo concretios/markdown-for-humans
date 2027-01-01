@@ -377,6 +377,35 @@ export function resolveAiReferenceLines(
 }
 
 /**
+ * Lines of whole top-level blocks, without checking what the blocks say. Only
+ * for a caller that compares the text itself.
+ *
+ * @param sourceText - The document text the agent will read
+ * @param canonicalBlocks - The rich view's top-level blocks, as Feedback enumerates them
+ * @param ordinals - The blocks to find
+ * @returns The lines of each block, or null for a block that has no match
+ */
+export function resolveAiReferenceBlockLines(
+  sourceText: string,
+  canonicalBlocks: readonly CanonicalFeedbackBlock[],
+  ordinals: readonly number[]
+): Array<AiReferenceLineRange | null> {
+  const anchors = buildFeedbackAnchorMap(
+    sourceText,
+    canonicalBlocks.filter(block => !isRenderless(block))
+  );
+  if (!anchors.ok) return ordinals.map(() => null);
+
+  const resolver = new AiReferenceResolver(sourceText, anchors.map.blocks, canonicalBlocks);
+  return ordinals.map(ordinal => {
+    const span = anchors.map.blocks.find(block => block.ordinal === ordinal);
+    return span
+      ? { startLine: span.startLine, endLine: span.endLine }
+      : resolver.resolve({ ordinal, steps: [] });
+  });
+}
+
+/**
  * Path to write after `@`: relative to the workspace folder when the file is
  * inside it, else the absolute path. Always forward slashes.
  *

@@ -128,6 +128,7 @@ import {
   type CopilotContextRequest,
 } from '../shared/copilotContextProtocol';
 import { aiChatName, deliverToAiChat, formatAiQuote, installedAiTargets } from './askAi';
+import { locateAskAiSelection } from './askAiLocation';
 import {
   isAskAiTarget,
   parseAskAiRequest,
@@ -361,6 +362,8 @@ interface AiReferenceTarget {
   readonly lines: AiReferenceLineRange | null;
   /** The agent reference, for example `@docs/guide.md#L10-14`. */
   readonly reference: string;
+  /** The path in that reference. */
+  readonly path: string;
   /** Unsaved changes had to be saved before the lines were read. */
   readonly wasDirty: boolean;
   /** The saved document text the lines were resolved against. */
@@ -2246,14 +2249,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
 
       const documentText = document.getText();
       const lines = resolveAiReferenceLines(documentText, request.blocks, request.selection);
-      const reference = formatAiReference(
-        aiReferencePath(
-          document.uri.fsPath,
-          vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
-        ),
-        lines
+      const path = aiReferencePath(
+        document.uri.fsPath,
+        vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
       );
-      await action.run({ lines, reference, wasDirty, documentText }, reply);
+      const reference = formatAiReference(path, lines);
+      await action.run({ lines, reference, path, wasDirty, documentText }, reply);
     } catch (error) {
       console.error(`[MD4H] ${action.logLabel} failed:`, error);
       reply(false, action.failureMessage);
@@ -2400,7 +2401,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider, 
       notSavedMessage: vscode.l10n.t('Not sent: the file has changes that could not be saved.'),
       failureMessage: vscode.l10n.t('Could not send the selection to the AI chat.'),
       logLabel: 'Ask AI',
-      run: async ({ reference }, reply) => {
+      run: async ({ lines, path, documentText }, reply) => {
+        // HTML blocks can keep `lines` from being found anywhere in the file.
+        const location = lines || !request ? null : locateAskAiSelection(documentText, request);
+        const reference = formatAiReference(
+          path,
+          location ? { startLine: location.start.line, endLine: location.end.line } : lines
+        );
         const target = request?.target ?? this.lastAskAiTarget();
         const quote = formatAiQuote(
           reference,

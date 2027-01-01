@@ -33,6 +33,7 @@
 
 - `src/shared/askAiProtocol.ts`: message contract, parsed fail-closed.
 - `src/editor/askAi.ts`: chat text, and delivery by focusing the chat and pasting. The clipboard text is put back afterwards. Antigravity takes the text through `antigravity.addContext`, because pasting did not reach its message box.
+- `src/editor/askAiLocation.ts`: lines for a file with HTML blocks, where the block matching of Copy Reference for AI finds none. It pairs the characters that the view shows with the file. Text that fits in more than one place gets no line.
 - `src/webview/features/askAi.ts`: request, and the `data-vscode-context` flag for the native menu.
 - `MarkdownEditorProvider.ts`, `extension.ts`, `package.json`: wiring, command, key, `webview/context` menu.
 

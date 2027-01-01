@@ -11,9 +11,16 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import type { ResolvedPos } from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import { TextSelection, type EditorState } from '@tiptap/pm/state';
-import { isAskAiTarget, type AskAiRequest, type AskAiTarget } from '../../shared/askAiProtocol';
+import {
+  isAskAiTarget,
+  SHOWN_OBJECT,
+  shownCharacters,
+  type AskAiPlace,
+  type AskAiRequest,
+  type AskAiTarget,
+} from '../../shared/askAiProtocol';
 import { getSelectionAsMarkdown } from '../utils/copyMarkdown';
 import { describeAiReferenceSelection } from './aiReferenceSelection';
 import { enumerateCanonicalFeedbackBlocks } from './feedbackReview';
@@ -85,6 +92,39 @@ function describeSurroundings(state: SelectionState): { before: string; after: s
   return { before: textBefore.trim(), after: textAfter.trim() };
 }
 
+/** The characters shown between two positions, see {@link AskAiPlace.blocks}. */
+function shownBetween(doc: ProseMirrorNode, from: number, to: number): string {
+  let shown = '';
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isText) {
+      shown += shownCharacters((node.text ?? '').slice(Math.max(0, from - pos), to - pos));
+    } else if (node.isLeaf && node.type.name !== 'hardBreak') {
+      shown += SHOWN_OBJECT;
+    }
+  });
+  return shown;
+}
+
+/** Where the selection sits among the characters that its first and last block show. */
+function describePlace({ doc, selection }: SelectionState): AskAiPlace | undefined {
+  const { from, to } = selection;
+  const blocks: string[] = [];
+  let start: AskAiPlace['start'] | undefined;
+  let end: AskAiPlace['end'] | undefined;
+  doc.forEach((node, pos, ordinal) => {
+    const shown = shownBetween(doc, pos, pos + node.nodeSize);
+    blocks.push(shown);
+    if (pos >= to || pos + node.nodeSize <= from) return;
+    const before = from > pos ? shownBetween(doc, pos, from).length : 0;
+    const upTo = to < pos + node.nodeSize ? shownBetween(doc, pos, to).length : shown.length;
+    // A block that the selection only touches at its edge has nothing selected.
+    if (upTo <= before) return;
+    start ??= { ordinal, offset: before };
+    end = { ordinal, offset: upTo };
+  });
+  return start && end ? { blocks, start, end } : undefined;
+}
+
 /**
  * Selected table cells are one range per cell, and `from` and `to` cover only
  * one of them. Describe all cells: their text row by row, and a selection from
@@ -130,11 +170,13 @@ function readSelection(editor: Editor): { markdown: string; state: SelectionStat
 export function buildAskAiRequest(editor: Editor, target?: AskAiTarget): AskAiRequest | null {
   const { markdown, state } = readSelection(editor);
   if (!markdown.trim()) return null;
+  const place = describePlace(state);
   return {
     type: 'askAi',
     ...(target ? { target } : {}),
     markdown,
     ...describeSurroundings(state),
+    ...(place ? { place } : {}),
     selection: describeAiReferenceSelection(state),
     blocks: enumerateCanonicalFeedbackBlocks(editor),
   };
